@@ -26,4 +26,3 @@ erDiagram
 ```
 
 The seeded example graph resides in the frontend and requires no account. Private graph documents live in Postgres. pgvector is enabled by the migration as a prerequisite for a future retrieval layer.
-

@@ -13,4 +13,3 @@ export default defineConfig({
     timeout: 45_000,
   },
 });
-

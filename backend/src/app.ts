@@ -4,6 +4,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
+import { researchQuery, searchPublications } from './services/crossref.js';
 import { profileInput, graphName, graphEdit } from './validators/workspace.js';
 
 declare global {
@@ -24,6 +25,22 @@ export function createApp(config: { origin: string; url?: string; key?: string }
   app.use(express.json({ limit: '1mb' }));
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', accountAccessConfigured: Boolean(config.url && config.key) });
+  });
+
+  app.get('/api/v1/research/publications', rateLimit({
+    windowMs: 60_000, limit: 12, standardHeaders: 'draft-7', legacyHeaders: false,
+    message: { error: 'Search limit reached. Try again shortly.' },
+  }), async (req, res) => {
+    const input = researchQuery.parse(req.query);
+    const canceled = new AbortController();
+    const disconnect = () => canceled.abort();
+    res.once('close', disconnect);
+    try {
+      const sources = await searchPublications(input, AbortSignal.any([canceled.signal, AbortSignal.timeout(8000)]));
+      res.json({ provider: 'Crossref', sources });
+    } catch {
+      if (!canceled.signal.aborted) res.status(502).json({ error: 'Crossref search is unavailable. Try again shortly.' });
+    } finally { res.off('close', disconnect); }
   });
 
   const router = express.Router();

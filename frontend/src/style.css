@@ -94,3 +94,4 @@ ol{list-style:decimal;padding-left:22px;margin-top:10px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .graph-editor:fullscreen{overflow:auto;background:var(--panel)}.graph-editor:fullscreen .editor-canvas{height:calc(100dvh - 100px)}.version-dialog{margin:auto;min-width:min(400px,90vw);max-height:70vh;color:var(--text)}.version-dialog::backdrop{background:#0009}.version-list{display:grid;gap:8px;padding:0 18px 18px}
+.year-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.publications{margin-top:14px;list-style:none;padding:0}.publications li{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.publications small{color:var(--muted)}.concept-actions{display:grid;gap:7px;justify-items:start}

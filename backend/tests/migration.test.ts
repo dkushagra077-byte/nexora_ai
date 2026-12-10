@@ -41,4 +41,3 @@ it('isolates private graphs and profiles across two identities', async () => {
     await expect(db.query('select * from public.graphs')).rejects.toThrow(/permission denied/i);
   } finally { await db.close(); }
 }, 30_000);
-

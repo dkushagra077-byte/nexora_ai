@@ -13,6 +13,30 @@ paths:
       responses:
         '200':
           description: API health and account configuration state
+  /research/publications:
+    get:
+      security: []
+      summary: Retrieve publication metadata from Crossref
+      parameters:
+        - in: query
+          name: query
+          required: true
+          schema: { type: string, minLength: 3, maxLength: 200 }
+        - in: query
+          name: from
+          schema: { type: integer, minimum: 1000, maximum: 2200 }
+        - in: query
+          name: to
+          schema: { type: integer, minimum: 1000, maximum: 2200 }
+      responses:
+        '200':
+          description: Up to eight Crossref publication records
+        '400':
+          description: Invalid query or year range
+        '429':
+          description: Lookup rate limit exceeded
+        '502':
+          description: Crossref unavailable
   /auth/profile:
     get:
       responses:
@@ -142,4 +166,3 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-

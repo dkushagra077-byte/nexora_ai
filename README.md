@@ -1,6 +1,7 @@
 # NEXORA AI
 
-**Intelligence Beyond Learning**  
+**Intelligence Beyond Learning**
+
 Don’t Just Learn. Discover, Connect, Question and Create.
 
 ## Run locally on Windows
@@ -29,12 +30,17 @@ Invoke-RestMethod http://localhost:4000/api/v1/health
 
 Supabase owns password storage, email confirmation, reset and OAuth. The browser uses its publishable key. The API forwards a verified user token so database row-level policies apply.
 
+## Discover publications
+
+Open Research Studio or select **Find related publications** from a concept on the overview. The search uses the Crossref public API and returns publication metadata and DOI links. Set CROSSREF_CONTACT_EMAIL on the API if you want to use the Crossref polite pool.
+
 ## Verify
 
 ```powershell
 npm.cmd run build
 npm.cmd test
+npx.cmd playwright install chromium
+npm.cmd run test:e2e
 ```
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) for phase status and pending checks. [OpenAPI](docs/openapi.yaml) describes the current Express API.
-

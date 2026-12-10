@@ -30,4 +30,3 @@ export const graphEdit = z.object({
     ctx.addIssue({ code: 'custom', message: 'Graph IDs and connections must be valid and unique.' });
   }
 });
-

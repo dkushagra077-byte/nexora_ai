@@ -25,4 +25,3 @@ export function GraphPreview({ graph, select, editable = false, connect, move, s
     {editable && <MiniMap pannable zoomable nodeColor="#8176f7" />}
   </ReactFlow>;
 }
-

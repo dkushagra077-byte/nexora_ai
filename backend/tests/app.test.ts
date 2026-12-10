@@ -21,4 +21,3 @@ describe('foundation API', () => {
     expect(graphEdit.safeParse({ revision: 0, document: { nodes: [], edges: [edge] } }).success).toBe(false);
   });
 });
-

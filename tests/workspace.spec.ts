@@ -29,3 +29,18 @@ test('opens navigation and switches theme on mobile', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
+test('passes a selected concept into publication search and renders returned metadata', async ({ page }) => {
+  await page.route('**/api/v1/research/publications?*', async route => {
+    expect(new URL(route.request().url()).searchParams.get('query')).toBe('Statistics');
+    await route.fulfill({ json: { provider: 'Crossref', sources: [{
+      doi: '10.1234/fixture', url: 'https://doi.org/10.1234/fixture',
+      title: 'Publication fixture', authors: ['Test Author'], publication: 'Test Journal', year: 2024,
+    }] } });
+  });
+  await page.goto('/overview');
+  await page.getByRole('combobox', { name: 'Concept' }).selectOption({ label: 'Statistics' });
+  await page.getByRole('link', { name: 'Find related publications' }).click();
+  await expect(page.getByRole('textbox', { name: 'Research topic' })).toHaveValue('Statistics');
+  await page.getByRole('button', { name: 'Find publications' }).click();
+  await expect(page.getByRole('link', { name: 'Publication fixture' })).toHaveAttribute('href', 'https://doi.org/10.1234/fixture');
+});
