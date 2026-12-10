@@ -1,0 +1,145 @@
+openapi: 3.1.0
+info:
+  title: Nexora AI API
+  version: 0.1.0
+servers:
+  - url: http://localhost:4000/api/v1
+security:
+  - bearer: []
+paths:
+  /health:
+    get:
+      security: []
+      responses:
+        '200':
+          description: API health and account configuration state
+  /auth/profile:
+    get:
+      responses:
+        '200':
+          description: Current learning profile or null
+        '401':
+          description: Missing or invalid session
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [display_name, goal, level]
+              properties:
+                display_name: { type: string, maxLength: 80 }
+                goal: { type: string, maxLength: 500 }
+                level: { enum: [beginner, intermediate, advanced] }
+      responses:
+        '200':
+          description: Saved learning profile
+        '400':
+          description: Invalid profile
+  /graphs:
+    get:
+      responses:
+        '200':
+          description: Up to 50 graph summaries owned by the current user
+    post:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 120 }
+      responses:
+        '201':
+          description: Private graph created
+  /graphs/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      responses:
+        '200':
+          description: Private graph document
+        '404':
+          description: Graph not found
+    put:
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, document]
+              properties:
+                revision: { type: integer, minimum: 0 }
+                document:
+                  type: object
+                  required: [nodes, edges]
+                  properties:
+                    nodes:
+                      type: array
+                      maxItems: 150
+                      items:
+                        type: object
+                        required: [id, label, notes, x, y]
+                        properties:
+                          id: { type: string, format: uuid }
+                          label: { type: string, minLength: 1, maxLength: 120 }
+                          notes: { type: string, maxLength: 2000 }
+                          x: { type: number }
+                          y: { type: number }
+                    edges:
+                      type: array
+                      maxItems: 450
+                      items:
+                        type: object
+                        required: [id, source, target]
+                        properties:
+                          id: { type: string, format: uuid }
+                          source: { type: string, format: uuid }
+                          target: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Saved graph with incremented revision
+        '400':
+          description: Invalid document
+        '409':
+          description: Graph changed or is unavailable
+  /graphs/{id}/versions:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      responses:
+        '200':
+          description: Up to 50 revision numbers and timestamps visible to the owner
+  /graphs/{id}/versions/{revision}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+      - in: path
+        name: revision
+        required: true
+        schema: { type: integer, minimum: 0 }
+    get:
+      responses:
+        '200':
+          description: Graph document from the requested revision
+        '404':
+          description: Graph revision not found
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+

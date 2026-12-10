@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!frontend/
+!frontend/package.json
+!backend/
+!backend/package.json
+!backend/tsconfig.json
+!backend/src/
+!backend/src/**
