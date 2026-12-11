@@ -16,7 +16,8 @@ import { InterfaceSettings } from './InterfacePreferences';
 const GraphPreview = lazy(() => import('./GraphPreview').then(module => ({ default: module.GraphPreview })));
 const AuthPage = lazy(() => import('./AuthPages'));
 const ResearchPage = lazy(() => import('./ResearchPage'));
-const GraphWorkspace = lazy(() => import('./GraphWorkspace'));
+const loadGraphWorkspace = () => import('./GraphWorkspace');
+const GraphWorkspace = lazy(loadGraphWorkspace);
 const Flashcards = lazy(() => import('./Flashcards'));
 const TutorPage = lazy(() => import('./TutorPage'));
 const DebatePage = lazy(() => import('./DebatePage'));
@@ -65,6 +66,10 @@ const landscapeMotion = {
 
 export default function App() {
   const { pathname } = useLocation();
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadGraphWorkspace().catch(() => {}); }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!auth);
   const [recovery, setRecovery] = useState(false);
@@ -262,6 +267,15 @@ export default function App() {
 }
 
 function GraphList({ token, ready, userId }: { token: string; ready: boolean; userId?: string }) {
+  const cache = useQueryClient();
+  function prefetchGraph(id: string) {
+    void loadGraphWorkspace().catch(() => {});
+    if (token) void cache.prefetchQuery({
+      queryKey: ['graph', userId, id],
+      queryFn: () => api<Graph>('/graphs/' + id, token),
+      staleTime: 30_000,
+    });
+  }
   const navigate = useNavigate();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -273,6 +287,7 @@ function GraphList({ token, ready, userId }: { token: string; ready: boolean; us
     try {
       const name = new FormData(event.currentTarget).get('name');
       const graph = await api<Graph>('/graphs', token, { method: 'POST', body: JSON.stringify({ name }) });
+      cache.setQueryData(['graph', userId, graph.id], graph);
       await graphs.refetch();
       navigate('/graphs/' + graph.id);
     } catch (error) { setStatus((error as Error).message); }
@@ -286,7 +301,7 @@ function GraphList({ token, ready, userId }: { token: string; ready: boolean; us
       {graphs.isPending && <p role="status">Loading graphs…</p>}
       {graphs.error && <p role="alert">{graphs.error.message} <button className="subtle" onClick={() => graphs.refetch()}>Retry</button></p>}
       {graphs.data?.length === 0 && <p>Create a graph to organize your own concepts.</p>}
-      {graphs.data?.map(graph => <p key={graph.id}><Link className="text-link" to={'/graphs/' + graph.id}>{graph.name} <ArrowRight size={16}/></Link></p>)}
+      {graphs.data?.map(graph => <p key={graph.id}><Link className="text-link" to={'/graphs/' + graph.id} onMouseEnter={() => prefetchGraph(graph.id)} onFocus={() => prefetchGraph(graph.id)} onTouchStart={() => prefetchGraph(graph.id)}>{graph.name} <ArrowRight size={16}/></Link></p>)}
     </> : <p><Link className="text-link" to="/login">Sign in</Link> to create and save private graphs.</p>}
     <Link data-tour="graph-sample" className="text-link" to="/graphs/sample">Explore the sample graph <ArrowRight size={16}/></Link>
   </section>;
@@ -295,12 +310,12 @@ function GraphList({ token, ready, userId }: { token: string; ready: boolean; us
 function PrivateGraph({ token, userId, ready }: { token: string; userId?: string; ready: boolean }) {
   const { id } = useParams();
   const result = useQuery({ queryKey: ['graph', userId, id], queryFn: () => api<Graph>('/graphs/' + id, token),
-    enabled: !!token, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
+    enabled: !!token, staleTime: 30_000, gcTime: 300_000, refetchOnWindowFocus: false, refetchOnReconnect: false });
   if (!ready) return <p role="status">Checking your session…</p>;
   if (!token) return <Navigate to="/login" replace/>;
   if (result.error) return <p role="alert">{result.error.message} <Link to="/graphs">Back to graphs</Link></p>;
   if (!result.data) return <p role="status">Loading graph…</p>;
-  return <GraphWorkspace key={userId + ':' + result.data.id} graph={result.data} token={token}/>;
+  return <GraphWorkspace key={userId + ':' + result.data.id} graph={result.data} token={token} userId={userId}/>;
 }
 
 function SettingsPage({ profile, token, ready, userId, onboarding }: {

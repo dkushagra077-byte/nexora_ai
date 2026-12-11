@@ -8,10 +8,12 @@ import { FeatureHelpButton } from './FeatureHelp';
 import { guides } from './guides';
 import { toolGuides } from './helpRegistry';
 import { useInterface } from './InterfacePreferences';
+import { useQueryClient } from '@tanstack/react-query';
 
 const relationPresets = ['builds on', 'requires', 'evaluates', 'applies to', 'contrasts with'];
 
-export default function GraphWorkspace({ graph, token }: { graph: Graph; token: string }) {
+export default function GraphWorkspace({ graph, token, userId }: { graph: Graph; token: string; userId?: string }) {
+  const cache = useQueryClient();
   const navigate = useNavigate();
   const [draft, setDraft] = useState(graph);
   const [selected, setSelected] = useState<string>();
@@ -36,10 +38,13 @@ export default function GraphWorkspace({ graph, token }: { graph: Graph; token: 
     const channel = client.channel('graph:' + graph.id).on('postgres_changes', {
       event: 'UPDATE', schema: 'public', table: 'graphs', filter: 'id=eq.' + graph.id,
     }, event => {
-      if (typeof event.new.revision === 'number') setRemoteRevision(current => Math.max(current, event.new.revision));
+      if (typeof event.new.revision === 'number') {
+        setRemoteRevision(current => Math.max(current, event.new.revision));
+        void cache.invalidateQueries({ queryKey: ['graph', userId, graph.id], refetchType: 'none' });
+      }
     }).subscribe();
     return () => { void client.removeChannel(channel); };
-  }, [token, graph.id]);
+  }, [token, graph.id, userId, cache]);
 
   async function showHistory() {
     setHistoryStatus('Loading versions…');
@@ -67,6 +72,36 @@ export default function GraphWorkspace({ graph, token }: { graph: Graph; token: 
   }
 
   const node = draft.document.nodes.find(item => item.id === selected);
+  const expansionInput = {
+    concept: node?.label ?? '',
+    notes: node?.notes ?? '',
+    existingConcepts: draft.document.nodes.map(item => item.label),
+  };
+  const expansionKey = JSON.stringify(expansionInput);
+  function expansionQuery() {
+    return {
+      queryKey: ['concept-expansion', userId ?? 'guest', graph.id, expansionKey],
+      queryFn: () => publicApi<ConceptExpandResponse>('/ai/expand-concept', {
+        method: 'POST', body: expansionKey,
+      }),
+      staleTime: 300_000,
+      gcTime: 300_000,
+    };
+  }
+  useEffect(() => {
+    if (!selected || !JSON.parse(expansionKey).concept.trim()) return;
+    const timer = window.setTimeout(() => {
+      void cache.prefetchQuery({
+        queryKey: ['concept-expansion', userId ?? 'guest', graph.id, expansionKey],
+        queryFn: () => publicApi<ConceptExpandResponse>('/ai/expand-concept', {
+          method: 'POST', body: expansionKey,
+        }),
+        staleTime: 300_000,
+        gcTime: 300_000,
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [cache, selected, userId, graph.id, expansionKey]);
   const matches = draft.document.nodes.filter(item => item.label.toLowerCase().includes(search.toLowerCase()));
 
   function update(document: Graph['document']) {
@@ -91,6 +126,7 @@ export default function GraphWorkspace({ graph, token }: { graph: Graph; token: 
         method: 'PUT', body: JSON.stringify({ revision: draft.revision, document: draft.document }),
       });
       setDraft(current => ({ ...current, revision: result.revision }));
+      cache.setQueryData(['graph', userId, graph.id], result);
       setStatus('Graph saved.');
     } catch (error) {
       setStatus((error as Error).message);
@@ -100,6 +136,7 @@ export default function GraphWorkspace({ graph, token }: { graph: Graph; token: 
     if (!token || !window.confirm('Delete this private graph permanently?')) return;
     try {
       await api<void>('/graphs/' + draft.id, token, { method: 'DELETE' });
+      cache.removeQueries({ queryKey: ['graph', userId, graph.id], exact: true });
       navigate('/graphs');
     } catch (error) { setStatus((error as Error).message); }
   }
@@ -136,14 +173,7 @@ export default function GraphWorkspace({ graph, token }: { graph: Graph; token: 
     setExpanding(true);
     setSuggestions([]);
     try {
-      const result = await publicApi<ConceptExpandResponse>('/ai/expand-concept', {
-        method: 'POST',
-        body: JSON.stringify({
-          concept: node.label,
-          notes: node.notes,
-          existingConcepts: draft.document.nodes.map(n => n.label),
-        }),
-      });
+      const result = await cache.fetchQuery(expansionQuery());
       setSuggestions(result.suggestions);
     } catch (error) {
       setStatus((error as Error).message);
