@@ -1,35 +1,92 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
-import { ArrowDownRight, ArrowRight, BookOpen, CircleHelp, Compass, FlaskConical, LayoutGrid, Menu, Moon, Network, Plus, Settings, Sparkles, Sun, X } from 'lucide-react';
+import {
+  Archive, ArrowRight, CircleHelp, Compass, FlaskConical, GraduationCap,
+  LayoutGrid, Library, Menu, MessageSquare, Moon, Network, Plus, Settings, Sliders, Sun, X,
+} from 'lucide-react';
 import { api, auth, type Graph, type Profile } from './services';
 import { sampleGraph } from './sample';
-const GraphPreview = lazy(() => import('./GraphPreview').then(module => ({ default: module.GraphPreview })));
+import { FeatureHelpButton, HelpCenter } from './FeatureHelp';
+import { guides } from './guides';
+import { toolGuides } from './helpRegistry';
+import { InterfaceSettings } from './InterfacePreferences';
 
+const GraphPreview = lazy(() => import('./GraphPreview').then(module => ({ default: module.GraphPreview })));
 const AuthPage = lazy(() => import('./AuthPages'));
 const ResearchPage = lazy(() => import('./ResearchPage'));
 const GraphWorkspace = lazy(() => import('./GraphWorkspace'));
+const Flashcards = lazy(() => import('./Flashcards'));
+const TutorPage = lazy(() => import('./TutorPage'));
+const DebatePage = lazy(() => import('./DebatePage'));
+const LabsPage = lazy(() => import('./LabsPage'));
+const LearnPage = lazy(() => import('./LearnPage'));
+const VaultPage = lazy(() => import('./VaultPage'));
+
 const nav = [
-  ['/overview', 'Overview', LayoutGrid], ['/graphs', 'Knowledge Graph', Network],
+  ['/overview', 'Overview', LayoutGrid],
+  ['/graphs', 'Knowledge Graph', Network],
   ['/research', 'Research Studio', FlaskConical],
-  ['/settings', 'Settings', Settings], ['/help', 'Help Center', CircleHelp],
+  ['/flashcards', 'Flashcards', Library],
+  ['/settings', 'Settings', Settings],
+  ['/help', 'Help Center', CircleHelp],
 ] as const;
 
+const sidebarNav = [
+  ['/overview', 'Overview', LayoutGrid],
+  ['/graphs', 'Knowledge Graph', Network],
+  ['/research', 'Research Studio', FlaskConical],
+  ['/tutor', 'AI Tutor', GraduationCap],
+  ['/debate', 'Socratic Debate', MessageSquare],
+  ['/labs', 'Interactive Labs', Sliders],
+  ['/learn', 'Roadmap & Quizzes', Compass],
+  ['/flashcards', 'Flashcards', Library],
+  ['/vault', 'Knowledge Vault', Archive],
+  ['/settings', 'Settings', Settings],
+  ['/help', 'Help Center', CircleHelp],
+] as const;
+
+const landscapeMotion = {
+  onPointerMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType !== 'mouse') return;
+    const scene = event.currentTarget;
+    const bounds = scene.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    scene.style.setProperty('--landscape-x', (x * 26).toFixed(2) + 'px');
+    scene.style.setProperty('--landscape-y', (y * 18).toFixed(2) + 'px');
+  },
+  onPointerLeave(event: PointerEvent<HTMLElement>) {
+    event.currentTarget.style.removeProperty('--landscape-x');
+    event.currentTarget.style.removeProperty('--landscape-y');
+  },
+};
+
 export default function App() {
+  const { pathname } = useLocation();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!auth);
   const [recovery, setRecovery] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('nexora-theme') ?? 'dark');
+  const [themePreference, setThemePreference] = useState(() => localStorage.getItem('nexora-theme'));
+  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  const theme = themePreference === 'dark' || themePreference === 'light' ? themePreference : systemDark ? 'dark' : 'light';
   const [menu, setMenu] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLDialogElement>(null);
   const [accountError, setAccountError] = useState('');
   const [concept, setConcept] = useState(sampleGraph.document.nodes[0]);
   const navigate = useNavigate();
   const cache = useQueryClient();
   const token = session?.access_token ?? '';
   const userId = session?.user.id;
-  const profile = useQuery({ queryKey: ['profile', userId], queryFn: () => api<Profile | null>('/auth/profile', token),
-    enabled: Boolean(token) && !recovery });
+  const activeToken = recovery ? '' : token;
+  const profile = useQuery({
+    queryKey: ['profile', userId],
+    queryFn: () => api<Profile | null>('/auth/profile', token),
+    enabled: Boolean(token) && !recovery,
+  });
+
   useEffect(() => {
     const listener = auth?.auth.onAuthStateChange((event, next) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
@@ -40,85 +97,167 @@ export default function App() {
     });
     return () => listener?.data.subscription.unsubscribe();
   }, [cache]);
+
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('nexora-theme', theme);
+    const preference = matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setSystemDark(preference.matches);
+    preference.addEventListener('change', sync);
+    sync();
+    return () => preference.removeEventListener('change', sync);
+  }, []);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--bg').trim());
   }, [theme]);
+
+  function openSidebar() {
+    const drawer = sidebar.current;
+    if (!drawer || drawer.open) return;
+    drawer.showModal();
+    setMenu(true);
+    drawer.querySelector('a')?.focus();
+  }
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setThemePreference(next);
+    localStorage.setItem('nexora-theme', next);
+  }
   async function signOut() {
     const result = await auth?.auth.signOut();
     if (result?.error) { setAccountError(result.error.message); return; }
     setAccountError('');
     navigate('/overview');
   }
+
   const preview = <div className="overview">
-    <section className="hero">
-      <div className="hero-orbit" aria-hidden="true"><i/><i/><i/><span /><span /><span /></div>
-      <div className="hero-content">
-        <span className="eyebrow"><Sparkles size={15}/> YOUR LEARNING WORKSPACE</span>
+    <section className="workspace-intro live-landscape" {...landscapeMotion}>
+      <div className="hero-art" aria-hidden="true"><i/><i/><i/><span/></div>
+      <div className="feature-heading">
         <h1>{profile.data ? 'Welcome, ' + profile.data.display_name : 'Follow your curiosity.'}</h1>
-        <p>{profile.data?.goal ?? 'Turn what you learn into a connected map of ideas you can build on.'}</p>
-        <Link className="primary" to={session ? "/graphs" : "/graphs/sample"}>{session ? 'Open your graphs' : 'Explore the sample graph'} <ArrowRight size={17}/></Link>
+        <FeatureHelpButton guide={guides.overview}/>
+      </div>
+      <p>{profile.data?.goal ?? 'Organize what you learn or find publications on a topic.'}</p>
+      <div className="workspace-actions">
+        <Link className="primary" to={session ? '/graphs' : '/graphs/sample'}><Network size={18}/>{session ? 'Open your graphs' : 'Explore the sample graph'} <ArrowRight size={17}/></Link>
+        <Link className="subtle" to="/research"><FlaskConical size={18}/>Find publications</Link>
       </div>
     </section>
     {profile.error && <p className="feedback" role="alert">{profile.error.message} <button className="subtle" onClick={() => profile.refetch()}>Retry</button></p>}
     {session && profile.data === null && <section className="panel panel-head"><div><h2>Make this workspace yours</h2><p>Set a learning goal and choose your starting level.</p></div><Link className="subtle" to="/onboarding">Set up profile <ArrowRight size={16}/></Link></section>}
-    <div className="section-title"><div><h2>Knowledge at a glance</h2><p>Explore a sample map of how machine learning concepts connect.</p></div><span className="tag">SAMPLE WORKSPACE</span></div>
-    <div className="overview-grid">
-      <section className="panel"><div className="panel-head"><div className="label-icon"><span className="icon-tile"><Network size={20}/></span><div><h3>Machine learning foundations</h3><p>{sampleGraph.document.nodes.length} concepts · {sampleGraph.document.edges.length} connections</p></div></div><Link className="icon-button" aria-label="Open sample graph" to="/graphs/sample"><ArrowDownRight size={18}/></Link></div>
+    <div className="panel overview-grid">
+      <section><div className="panel-head"><div className="label-icon"><span className="icon-tile"><Network size={20}/></span><div><h2>Machine learning foundations</h2><p>Sample graph · {sampleGraph.document.nodes.length} concepts</p></div></div></div>
         <div className="canvas overview-canvas"><Suspense fallback={<p className="feedback" role="status">Loading graph preview…</p>}><GraphPreview graph={sampleGraph} selected={concept.id} select={id => {
           const selected = sampleGraph.document.nodes.find(node => node.id === id);
           if (selected) setConcept(selected);
         }}/></Suspense></div>
       </section>
-      <section className="panel concept-card"><span className="icon-tile cyan"><Compass size={21}/></span><h3>{concept.label}</h3><p>{concept.notes}</p>
-        <label>Concept<select value={concept.id} onChange={event => {
+      <section className="concept-card"><div className="concept-reveal" key={concept.id}><h3>{concept.label}</h3><p>{concept.notes}</p></div>
+        <label data-tour="overview-concept">Concept<select value={concept.id} onChange={event => {
           const selected = sampleGraph.document.nodes.find(node => node.id === event.target.value);
           if (selected) setConcept(selected);
         }}>{sampleGraph.document.nodes.map(node => <option value={node.id} key={node.id}>{node.label}</option>)}</select></label>
-        <div className="concept-actions"><Link className="text-link" to="/graphs/sample">Open graph workspace <ArrowRight size={16}/></Link><Link className="text-link" to={"/research?query=" + encodeURIComponent(concept.label)}>Find related publications <ArrowRight size={16}/></Link></div>
+        <div className="concept-actions">
+          <Link className="text-link" to="/graphs/sample">Open graph workspace <ArrowRight size={16}/></Link>
+          <Link data-tour="overview-research" className="text-link" to={'/research?query=' + encodeURIComponent(concept.label)}>Find related publications <ArrowRight size={16}/></Link>
+          <Link className="text-link" to={'/tutor?concept=' + encodeURIComponent(concept.label)}>Ask AI Tutor about {concept.label} <ArrowRight size={16}/></Link>
+        </div>
       </section>
     </div>
-    <Link className="panel help-strip" to="/help"><span className="icon-tile"><BookOpen size={19}/></span><div><h3>Get started with Nexora</h3><p>Learn how to build a graph, connect concepts and export your work.</p></div><ArrowRight size={19}/></Link>
+    <section className="panel" style={{ padding: 20 }} aria-label="Learning studios">
+      <div className="panel-head" style={{ padding: '0 0 12px' }}>
+        <div><h2>Learning Studios</h2><p>Question, experiment, assess, and archive everything you study.</p></div>
+      </div>
+      <div className="studio-links">
+        <Link className="studio-tile" to="/tutor"><GraduationCap size={18}/><div><strong>AI Tutor</strong><p>Level-aware explanations &amp; flashcards</p></div></Link>
+        <Link className="studio-tile" to="/debate"><MessageSquare size={18}/><div><strong>Socratic Debate</strong><p>Defend claims with rubric feedback</p></div></Link>
+        <Link className="studio-tile" to="/labs"><Sliders size={18}/><div><strong>Interactive Labs</strong><p>Gradient descent, OLS &amp; Bayes sims</p></div></Link>
+        <Link className="studio-tile" to="/learn"><Compass size={18}/><div><strong>Roadmap &amp; Quizzes</strong><p>Staged learning paths &amp; checks</p></div></Link>
+        <Link className="studio-tile" to="/vault"><Archive size={18}/><div><strong>Knowledge Vault</strong><p>Saved papers, sessions &amp; analytics</p></div></Link>
+      </div>
+    </section>
   </div>;
-  return <div className="shell">
+
+  return <div className="app-shell">
     <a className="skip" href="#main">Skip to content</a>
-    {menu && <button aria-label="Close navigation" className="backdrop" onClick={() => setMenu(false)}/>}
-    <aside className={'sidebar' + (menu ? ' open' : '')}>
-      <Link className="brand" to="/" onClick={() => setMenu(false)}><img src="/mark.svg" alt="" /><span>NEXORA <b>AI</b><small>Intelligence Beyond Learning</small></span></Link>
-      <div className="workspace-label"><div className="workspace-icon"><Network size={15}/></div><span>{session ? 'Personal workspace' : 'Sample workspace'}</span></div>
-      <nav aria-label="Workspace">{nav.map(([url, label, Icon]) => <NavLink key={url} to={url} onClick={() => setMenu(false)}><Icon size={18}/>{label}</NavLink>)}</nav>
-      <div className="sidebar-bottom"><span className="icon-tile"><Sparkles size={17}/></span><div><strong>Nexora AI</strong><small>Explore connected knowledge</small></div></div>
-    </aside>
-    <div className="main-column">
-      <header className="top"><div className="top-left">
-        <button className="icon-button menu-button" aria-label={menu ? 'Close navigation' : 'Open navigation'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={20}/> : <Menu size={20}/>}</button>
-        <span>Workspace</span>
-      </div><div className="actions">
-        <button className="icon-button" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
-        {ready && (session ? <button className="subtle" onClick={signOut}>Sign out</button> : <Link className="subtle" to="/login">Sign in</Link>)}
-      </div></header>
-      <main id="main">
-        {accountError && <p role="alert">{accountError}</p>}
+    <header className="app-header">
+      <div className="app-header-inner">
+        <div className="app-header-start">
+          <button ref={menuButton} className="icon-button sidebar-trigger" type="button" aria-controls="workspace-sidebar" aria-haspopup="dialog" aria-label="Open navigation" aria-expanded={menu} onClick={openSidebar}><Menu size={20}/></button>
+          <Link className="brand" to="/"><img src="/mark.svg" alt="" /><span>NEXORA <b>AI</b></span></Link>
+        </div>
+        <nav className="workspace-nav" aria-label="Workspace">
+          {nav.map(([url, label, Icon]) => <NavLink key={url} to={url}>
+            <Icon size={17} aria-hidden="true"/>{label}
+          </NavLink>)}
+        </nav>
+        <div className="actions app-header-actions">
+          <button className="icon-button" data-tour="workspace-theme" aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={toggleTheme}>{theme === 'dark' ? <Sun size={19}/> : <Moon size={19}/>}</button>
+          {ready && (session ? <button className="subtle" onClick={signOut}>Sign out</button> : <Link className="subtle" to="/login">Sign in</Link>)}
+        </div>
+      </div>
+    </header>
+    <dialog id="workspace-sidebar" ref={sidebar} className="workspace-sidebar" aria-labelledby="workspace-sidebar-title"
+      onClose={() => {
+        setMenu(false);
+        menuButton.current?.focus({ preventScroll: true });
+      }}
+      onClick={event => {
+        if (event.target === event.currentTarget) sidebar.current?.close();
+      }}>
+      <div className="sidebar-content">
+        <div className="sidebar-heading">
+          <h2 id="workspace-sidebar-title">Workspace</h2>
+          <button type="button" className="icon-button" aria-label="Close navigation" onClick={() => sidebar.current?.close()}><X size={19}/></button>
+        </div>
+        <nav className="sidebar-links" aria-label="Workspace pages">
+          {sidebarNav.map(([url, label, Icon]) => <NavLink key={url} to={url} onClick={() => sidebar.current?.close()}>
+            <Icon size={18} aria-hidden="true"/><span>{label}</span><ArrowRight className="sidebar-arrow" size={16} aria-hidden="true"/>
+          </NavLink>)}
+        </nav>
+      </div>
+    </dialog>
+    <main id="main" className="workspace-main">
+      {accountError && <p role="alert">{accountError}</p>}
+      <div key={pathname} className="page-enter">
         <Suspense fallback={<p role="status">Loading workspace…</p>}>
           <Routes>
-            <Route path="/" element={<section className="hero landing"><div className="hero-orbit" aria-hidden="true"><i/><i/><i/><span/><span/><span/></div><div className="hero-content"><span className="eyebrow"><Sparkles size={15}/> INTELLIGENCE BEYOND LEARNING</span><h1>Don’t just learn.<br/>Discover, connect,<br/> question and create.</h1><p>Build a personal map of what you know and where you want to go next.</p><div className="actions"><Link className="primary" to="/overview">Open workspace <ArrowRight size={17}/></Link><Link className="subtle" to="/register">Create account</Link></div></div></section>}/>
+            <Route path="/" element={<section className="hero landing live-landscape" {...landscapeMotion}>
+              <div className="hero-art" aria-hidden="true"><i/><i/><i/><span/></div>
+              <div className="hero-content">
+                <h1>Research a topic.<br/>Connect what you learn.</h1>
+                <p>Find publications and map ideas in one workspace.</p>
+                <div className="workspace-actions">
+                  <Link className="primary" to="/overview">Open workspace <ArrowRight size={17}/></Link>
+                  <FeatureHelpButton guide={guides.landing}/>
+                </div>
+                <Link className="text-link intro-tour" to="/onboarding">Take a quick tour</Link>
+              </div>
+            </section>}/>
             <Route path="/overview" element={recovery ? <Navigate to="/update-password" replace/> : preview}/>
             <Route path="/graphs/sample" element={<GraphWorkspace key="sample" graph={sampleGraph} token=""/>}/>
-            <Route path="/graphs" element={<GraphList key={userId ?? 'sample'} token={recovery ? '' : token} ready={ready} userId={userId} />}/>
-            <Route path="/graphs/:id" element={<PrivateGraph token={recovery ? '' : token} userId={userId} ready={ready}/>}/>
-            <Route path="/research" element={<ResearchPage/>}/>
+            <Route path="/graphs" element={<GraphList key={userId ?? 'sample'} token={activeToken} ready={ready} userId={userId} />}/>
+            <Route path="/graphs/:id" element={<PrivateGraph token={activeToken} userId={userId} ready={ready}/>}/>
+            <Route path="/research" element={<ResearchPage token={activeToken} owner={userId ?? 'guest'}/>}/>
+            <Route path="/tutor" element={<TutorPage token={activeToken} owner={userId ?? 'guest'} defaultGoal={profile.data?.goal} defaultLevel={profile.data?.level}/>}/>
+            <Route path="/debate" element={<DebatePage token={activeToken} owner={userId ?? 'guest'}/>}/>
+            <Route path="/labs" element={<LabsPage token={activeToken} owner={userId ?? 'guest'}/>}/>
+            <Route path="/learn" element={<LearnPage token={activeToken} owner={userId ?? 'guest'} defaultGoal={profile.data?.goal} defaultLevel={profile.data?.level}/>}/>
+            <Route path="/vault" element={<VaultPage token={activeToken} owner={userId ?? 'guest'}/>}/>
+            <Route path="/flashcards" element={<Flashcards key={userId ?? 'guest'} owner={userId ?? 'guest'} token={activeToken}/>}/>
             <Route path="/login" element={<AuthPage key="login" mode="login" recovery={recovery}/>}/>
             <Route path="/register" element={<AuthPage key="register" mode="register" recovery={recovery}/>}/>
             <Route path="/reset-password" element={<AuthPage key="reset" mode="reset" recovery={recovery}/>}/>
             <Route path="/update-password" element={<AuthPage key="update" mode="update" recovery={recovery}/>}/>
-            <Route path="/settings" element={<SettingsPage key={userId ?? 'sample'} token={recovery ? '' : token} ready={ready} userId={userId} profile={profile}/>}/>
-            <Route path="/onboarding" element={<SettingsPage key={userId ?? 'sample'} token={recovery ? '' : token} ready={ready} userId={userId} profile={profile} onboarding/>}/>
-            <Route path="/help" element={<section className="panel text-page"><h1>Help Center</h1><details open><summary>How to use the knowledge graph</summary><ol><li>Open the sample graph or sign in to create a private graph.</li><li>Add concepts and give each one a name and notes.</li><li>Drag between concept handles to connect them.</li><li>Save a private graph or export the current draft as JSON.</li></ol></details><details><summary>How to recover access to an account</summary><p>Request a password reset from the sign-in screen and open the email link in the same browser.</p><Link className="text-link" to="/reset-password">Reset password <ArrowRight size={16}/></Link></details></section>}/>
-            <Route path="*" element={<section className="panel text-page"><h1>Page not found</h1><Link className="text-link" to="/overview">Return to overview <ArrowRight size={16}/></Link></section>}/>
+            <Route path="/settings" element={<SettingsPage key={userId ?? 'sample'} token={activeToken} ready={ready} userId={userId} profile={profile}/>}/>
+            <Route path="/onboarding" element={<SettingsPage key={userId ?? 'sample'} token={activeToken} ready={ready} userId={userId} profile={profile} onboarding/>}/>
+            <Route path="/help" element={<HelpCenter/>}/>
+            <Route path="*" element={<section className="panel text-page"><div className="feature-heading"><h1>Page not found</h1><FeatureHelpButton guide={guides.missing}/></div><Link className="text-link" to="/overview">Return to overview <ArrowRight size={16}/></Link></section>}/>
           </Routes>
         </Suspense>
-      </main>
-    </div>
+      </div>
+    </main>
   </div>;
 }
 
@@ -139,9 +278,9 @@ function GraphList({ token, ready, userId }: { token: string; ready: boolean; us
     } catch (error) { setStatus((error as Error).message); }
     finally { setBusy(false); }
   }
-  return <section className="panel text-page"><h1>Knowledge Graph</h1><p>Connect ideas and keep notes on what you learn.</p>
+  return <section className="panel text-page"><div className="feature-heading"><h1>Knowledge Graph</h1><FeatureHelpButton guide={guides.graphs}/></div><p>Connect ideas and keep notes on what you learn.</p>
     {!ready ? <p role="status">Checking your session…</p> : token ? <>
-      <form className="inline-form" onSubmit={create}><label>Graph name<input name="name" required maxLength={120}/></label>
+      <form data-tour="graph-create" className="inline-form" onSubmit={create}><label>Graph name<input name="name" required maxLength={120}/></label>
         <button className="primary" disabled={busy}><Plus size={16}/> Create graph</button></form>
       {status && <p role="alert">{status}</p>}
       {graphs.isPending && <p role="status">Loading graphs…</p>}
@@ -149,10 +288,9 @@ function GraphList({ token, ready, userId }: { token: string; ready: boolean; us
       {graphs.data?.length === 0 && <p>Create a graph to organize your own concepts.</p>}
       {graphs.data?.map(graph => <p key={graph.id}><Link className="text-link" to={'/graphs/' + graph.id}>{graph.name} <ArrowRight size={16}/></Link></p>)}
     </> : <p><Link className="text-link" to="/login">Sign in</Link> to create and save private graphs.</p>}
-    <Link className="text-link" to="/graphs/sample">Explore the sample graph <ArrowRight size={16}/></Link>
+    <Link data-tour="graph-sample" className="text-link" to="/graphs/sample">Explore the sample graph <ArrowRight size={16}/></Link>
   </section>;
 }
-
 
 function PrivateGraph({ token, userId, ready }: { token: string; userId?: string; ready: boolean }) {
   const { id } = useParams();
@@ -173,6 +311,7 @@ function SettingsPage({ profile, token, ready, userId, onboarding }: {
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   const cache = useQueryClient();
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input = Object.fromEntries(new FormData(event.currentTarget));
@@ -186,16 +325,49 @@ function SettingsPage({ profile, token, ready, userId, onboarding }: {
     } catch (error) { setStatus((error as Error).message); }
     finally { setBusy(false); }
   }
-  return <section className="panel text-page"><h1>{onboarding ? 'Set up your profile' : 'Settings'}</h1>
+
+  async function exportAccountData() {
+    try {
+      const payload = await api<Record<string, unknown>>('/account/export', token);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      const anchor = Object.assign(document.createElement('a'), { href: url, download: 'nexora-account-export.json' });
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus('Account export downloaded.');
+    } catch (error) { setStatus((error as Error).message); }
+  }
+
+  async function clearAccountData() {
+    if (!window.confirm('Delete all private graphs, flashcards, saved research, and study sessions?')) return;
+    try {
+      await api<void>('/account/data', token, { method: 'DELETE' });
+      cache.invalidateQueries();
+      setStatus('Private workspace data cleared.');
+    } catch (error) { setStatus((error as Error).message); }
+  }
+
+  return <section className="panel text-page"><div className="feature-heading"><h1>{onboarding ? 'Set up your profile' : 'Settings'}</h1><FeatureHelpButton guide={onboarding ? guides.onboarding : guides.settings}/></div>
+    {onboarding && <div className="onboarding-intro">
+      <p>Research a topic, connect ideas, and keep track of what you learn.</p>
+      <div className="actions"><Link className="primary" to="/research">Find your first publication <ArrowRight size={16}/></Link>
+        <Link className="text-link" to="/graphs/sample">Practice with a graph</Link><Link className="text-link" to="/overview">Skip introduction</Link></div>
+    </div>}
     {!ready ? <p role="status">Checking your session…</p> : !token ? <p><Link className="text-link" to="/login">Sign in</Link> to edit your learning profile.</p>
     : profile.isPending ? <p role="status">Loading profile…</p>
     : profile.error ? <p role="alert">{profile.error.message} <button className="subtle" onClick={() => profile.refetch()}>Retry</button></p>
-    : <form onSubmit={save}>
-      <label>Display name<input name="display_name" maxLength={80} defaultValue={profile.data?.display_name} required/></label>
-      <label>Learning goal<textarea name="goal" maxLength={500} defaultValue={profile.data?.goal} required/></label>
-      <label>Starting level<select name="level" defaultValue={profile.data?.level ?? 'beginner'}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
-      <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
-    </form>}
+    : <>
+      <form onSubmit={save}>
+        <label>Display name<input name="display_name" maxLength={80} defaultValue={profile.data?.display_name} required/></label>
+        <label>Learning goal<textarea name="goal" maxLength={500} defaultValue={profile.data?.goal} required/></label>
+        <label>Starting level<select name="level" defaultValue={profile.data?.level ?? 'beginner'}><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+        <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
+      </form>
+      {!onboarding && <div className="actions" style={{ marginTop: 12 }}>
+        <button type="button" className="subtle" onClick={exportAccountData}>Export account data</button>
+        <button type="button" className="subtle" onClick={clearAccountData}>Clear workspace data</button>
+      </div>}
+    </>}
     {status && <p role="status">{status}</p>}
+    {!onboarding && <div className="pref-section"><div className="feature-heading"><h2>Appearance and help</h2><FeatureHelpButton named guide={toolGuides.preferences}/></div><InterfaceSettings/></div>}
   </section>;
 }

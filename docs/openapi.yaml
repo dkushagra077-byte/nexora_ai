@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Nexora AI API
-  version: 0.1.0
+  version: 0.2.0
 servers:
   - url: http://localhost:4000/api/v1
 security:
@@ -13,6 +13,12 @@ paths:
       responses:
         '200':
           description: API health and account configuration state
+  /capabilities:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Account access and Gemini AI availability flags
   /research/publications:
     get:
       security: []
@@ -37,6 +43,48 @@ paths:
           description: Lookup rate limit exceeded
         '502':
           description: Crossref unavailable
+  /research/synthesize:
+    post:
+      security: []
+      summary: Synthesize themes, verification questions, and concepts from publication metadata
+      responses:
+        '200':
+          description: Structured or Gemini synthesis payload
+  /ai/expand-concept:
+    post:
+      security: []
+      summary: Suggest related concepts and relationship labels for a knowledge graph node
+      responses:
+        '200':
+          description: Suggested concepts and relations
+  /tutor/ask:
+    post:
+      security: []
+      summary: Ask the AI Tutor for a level-calibrated explanation, example, pitfall, and flashcard
+      responses:
+        '200':
+          description: Tutor response payload
+  /debate/turn:
+    post:
+      security: []
+      summary: Submit an argument in Socratic Debate and receive a counter-question and rubric
+      responses:
+        '200':
+          description: Socratic reply, question, and clarity/evidence/reasoning rubric
+  /learn/roadmap:
+    post:
+      security: []
+      summary: Generate a 4-stage adaptive study roadmap for a learning goal
+      responses:
+        '200':
+          description: Staged learning roadmap
+  /learn/quiz:
+    post:
+      security: []
+      summary: Generate multiple-choice conceptual assessment questions
+      responses:
+        '200':
+          description: Assessment questions with explanations
   /auth/profile:
     get:
       responses:
@@ -59,23 +107,12 @@ paths:
       responses:
         '200':
           description: Saved learning profile
-        '400':
-          description: Invalid profile
   /graphs:
     get:
       responses:
         '200':
           description: Up to 50 graph summaries owned by the current user
     post:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name: { type: string, minLength: 1, maxLength: 120 }
       responses:
         '201':
           description: Private graph created
@@ -89,51 +126,20 @@ paths:
       responses:
         '200':
           description: Private graph document
-        '404':
-          description: Graph not found
+    patch:
+      responses:
+        '200':
+          description: Renamed private graph
     put:
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [revision, document]
-              properties:
-                revision: { type: integer, minimum: 0 }
-                document:
-                  type: object
-                  required: [nodes, edges]
-                  properties:
-                    nodes:
-                      type: array
-                      maxItems: 150
-                      items:
-                        type: object
-                        required: [id, label, notes, x, y]
-                        properties:
-                          id: { type: string, format: uuid }
-                          label: { type: string, minLength: 1, maxLength: 120 }
-                          notes: { type: string, maxLength: 2000 }
-                          x: { type: number }
-                          y: { type: number }
-                    edges:
-                      type: array
-                      maxItems: 450
-                      items:
-                        type: object
-                        required: [id, source, target]
-                        properties:
-                          id: { type: string, format: uuid }
-                          source: { type: string, format: uuid }
-                          target: { type: string, format: uuid }
       responses:
         '200':
           description: Saved graph with incremented revision
-        '400':
-          description: Invalid document
         '409':
           description: Graph changed or is unavailable
+    delete:
+      responses:
+        '204':
+          description: Private graph deleted
   /graphs/{id}/versions:
     parameters:
       - in: path
@@ -158,8 +164,86 @@ paths:
       responses:
         '200':
           description: Graph document from the requested revision
-        '404':
-          description: Graph revision not found
+  /flashcards:
+    get:
+      responses:
+        '200':
+          description: List user flashcards ordered by due timestamp
+    post:
+      responses:
+        '201':
+          description: Flashcard created
+  /flashcards/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      responses:
+        '200':
+          description: Flashcard review schedule or content updated
+    delete:
+      responses:
+        '204':
+          description: Flashcard deleted
+  /research/saved:
+    get:
+      responses:
+        '200':
+          description: Saved publications in Knowledge Vault
+    post:
+      responses:
+        '201':
+          description: Publication saved to Knowledge Vault
+  /research/saved/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      responses:
+        '204':
+          description: Saved publication removed
+  /sessions:
+    get:
+      responses:
+        '200':
+          description: Saved Tutor, Debate, Quiz, Lab, and Roadmap study sessions
+    post:
+      responses:
+        '201':
+          description: Study session saved
+  /sessions/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      responses:
+        '204':
+          description: Study session deleted
+  /progress:
+    get:
+      responses:
+        '200':
+          description: Concept mastery progress records
+    put:
+      responses:
+        '200':
+          description: Concept mastery upserted
+  /account/export:
+    get:
+      responses:
+        '200':
+          description: JSON export of profile, graphs, flashcards, saved research, sessions, and progress
+  /account/data:
+    delete:
+      responses:
+        '204':
+          description: Private workspace data rows deleted for current user
 components:
   securitySchemes:
     bearer:

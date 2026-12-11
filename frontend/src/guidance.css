@@ -1,0 +1,83 @@
+.feature-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.feature-heading :is(h1,h2,h3) { margin: 0; }
+.feature-help {
+  --help-glint: #7763e6;
+  min-height: 44px;
+  border-color: var(--control-line);
+  background: linear-gradient(125deg, var(--panel), var(--soft));
+}
+.feature-help::before {
+  background: radial-gradient(circle at var(--help-x, 50%) var(--help-y, 50%),
+    color-mix(in srgb, var(--help-glint) 24%, transparent), transparent 56px);
+  transition: opacity .19s ease, transform .2s ease;
+}
+.feature-help:focus-visible { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.feature-help:active { scale: .98; }
+@media (hover: hover) {
+  .feature-help:hover {
+    border-color: color-mix(in srgb, var(--help-glint) 62%, var(--control-line));
+    box-shadow: 0 3px 12px color-mix(in srgb, var(--help-glint) 25%, transparent);
+  }
+  .feature-help:hover svg { transform: rotate(-12deg); }
+}
+.graph-editor .feature-help { --help-glint: #8d68d8; }
+.research-page .feature-help { --help-glint: #7567ed; }
+.guide-modes { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 10px; }
+.guide-modes button[aria-pressed=true] { background: var(--soft); color: var(--accent); border-color: var(--accent); }
+.guide-secondary { display: flex; justify-content: flex-end; gap: 14px; margin-top: 10px; }
+.quick-steps li { padding: 3px 0; }
+.quick-steps p { margin-top: 2px; }
+.practice-result,.tutorial-complete { display: flex; gap: 8px; align-items: center; color: var(--accent); }
+.practice-result { padding: 9px; background: var(--soft); border-radius: 8px; animation: page-arrive .2s ease-out; }
+.demo-stage form { margin: 10px 0; gap: 6px; }
+.advanced-controls { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 0; }
+.advanced-controls[open] > summary { margin-bottom: 9px; }
+.graph-more { max-width: 100%; }
+.graph-detail .feature-heading { margin-bottom: 12px; }
+.pref-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.interface-fields { display: grid; gap: 10px; margin: 8px 0 14px; }
+.interface-fields legend { font-weight: 650; margin-bottom: 8px; }
+.interface-fields label { display: flex; align-items: center; gap: 9px; }
+.interface-fields input { appearance: auto; width: 18px; height: 18px; accent-color: var(--accent); }
+.tutorial-spotlight {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  scroll-margin-top: 20px;
+}
+.guide-dialog[data-spotlight]::backdrop { background: color-mix(in srgb,var(--backdrop) 35%,transparent); backdrop-filter: none; }
+@media (min-width: 721px) {
+  .guide-dialog[data-spotlight] { width: min(440px,45vw); }
+  .guide-dialog[data-spotlight=right] { margin-right: 20px; }
+  .guide-dialog[data-spotlight=left] { margin-left: 20px; }
+}
+@media (max-width: 720px) {
+  .guide-dialog[open] {
+    width: 100%; max-height: 82dvh; margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+    animation: sheet-enter .23s ease-out;
+  }
+  .guide-dialog[data-spotlight] { max-height: 66dvh; }
+  .guide-content { padding-bottom: max(16px,env(safe-area-inset-bottom)); }
+}
+@keyframes sheet-enter {
+  from { transform: translateY(28px); opacity: .7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+:root[data-large-text=true] body { font-size: 16px; }
+:root[data-large-text=true] :is(label,.guide-step-count) { font-size: 15px; }
+@media (prefers-reduced-motion: reduce) {
+  .feature-help:active { scale: 1; }
+}
+:root[data-reduce-motion=true] *, :root[data-reduce-motion=true] *::before,
+:root[data-reduce-motion=true] *::after { animation: none !important; transition: none !important; }
+:root[data-reduce-motion=true] .feature-help:active { scale: 1; }
+
+.onboarding-intro .actions{margin:12px 0 16px}.guide-dialog .feature-help{min-height:44px}
+.practice-connection{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.practice-connection span{padding:3px 8px;border:1px solid var(--control-line);background:var(--panel);border-radius:8px}

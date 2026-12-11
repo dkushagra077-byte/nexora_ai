@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { auth } from './services';
+import { FeatureHelpButton } from './FeatureHelp';
+import { guides } from './guides';
 
 export default function AuthPage({ mode, recovery }: { mode: 'login' | 'register' | 'reset' | 'update'; recovery: boolean }) {
   const title = { login: 'Welcome back', register: 'Create your account', reset: 'Reset your password', update: 'Set a new password' }[mode];
@@ -42,7 +44,7 @@ export default function AuthPage({ mode, recovery }: { mode: 'login' | 'register
     const { error } = await auth.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/overview' } });
     if (error) setMessage(error.message);
   }
-  return <section className="panel auth-panel"><h1>{title}</h1>
+  return <section className="panel auth-panel"><div className="feature-heading"><h1>{title}</h1><FeatureHelpButton guide={guides[mode]}/></div>
     {!auth ? <p>Account access requires a configured Supabase project. You can still explore the sample workspace.</p>
       : mode === 'update' && !recovery ? <p>Open the password reset link from your email to continue.</p>
       : <form onSubmit={submit}>
