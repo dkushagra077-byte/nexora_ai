@@ -9,3 +9,4 @@ test-results/
 .npm-cache/
 __pycache__/
 .vercel/
+supabase/.temp/

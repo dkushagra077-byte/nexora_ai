@@ -1,6 +1,7 @@
 services:
   - type: web
     name: nexora-api
+    plan: free
     runtime: docker
     healthCheckPath: /api/v1/health
     envVars:
