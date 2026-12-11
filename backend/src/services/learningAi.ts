@@ -78,7 +78,7 @@ async function callGemini<T>(
 ): Promise<T | null> {
   const key = apiKey || process.env.GEMINI_API_KEY;
   if (!key) return null;
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   try {
     const response = await fetch(endpoint, {
@@ -96,14 +96,23 @@ async function callGemini<T>(
         },
       }),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      console.warn('Gemini request failed', { model, status: response.status });
+      return null;
+    }
     const payload = await response.json() as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return null;
+    if (!text) {
+      console.warn('Gemini response contained no text', { model });
+      return null;
+    }
     return schema.parse(JSON.parse(text));
-  } catch {
+  } catch (error) {
+    if (!signal.aborted) {
+      console.warn('Gemini response could not be used', { model, error: error instanceof Error ? error.name : 'UnknownError' });
+    }
     return null;
   }
 }
