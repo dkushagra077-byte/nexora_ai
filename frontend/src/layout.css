@@ -107,3 +107,37 @@
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
 }
+
+.beginner-guide { display: grid; gap: 48px; padding: 42px 8px 24px; scroll-margin-top: 24px; }
+.beginner-guide h2 { font-size: clamp(25px, 3vw, 36px); line-height: 1.15; margin: 12px 0 18px; letter-spacing: -.035em; }
+.beginner-guide h3 { margin: 0 0 12px; font-size: 19px; }
+.beginner-guide p { color: var(--muted); line-height: 1.75; margin: 0 0 16px; }
+.beginner-eyebrow { color: var(--accent); font-size: 13px; font-weight: 700; }
+.beginner-purpose, .beginner-start { display: grid; grid-template-columns: 1.15fr 1fr; gap: 36px; align-items: start; }
+.beginner-audience { background: var(--soft); border-radius: 18px; padding: 28px; }
+.beginner-audience p:last-child { margin-bottom: 0; }
+.beginner-problem { border-block: 1px solid var(--line); padding-block: 30px; }
+.beginner-problem > p { max-width: 780px; }
+.beginner-benefits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 28px; }
+.beginner-features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.beginner-feature { padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; color: var(--text); }
+.beginner-feature > svg { color: var(--accent); margin-bottom: 24px; }
+.beginner-feature p { font-size: 14px; }
+.beginner-feature > span { display: flex; gap: 8px; align-items: center; margin-top: auto; color: var(--accent); font-weight: 600; }
+.beginner-feature:is(:hover, :focus-visible) { border-color: var(--accent); background: var(--soft); }
+.beginner-more { margin-top: 24px; padding: 24px; border-left: 3px solid var(--accent); }
+.beginner-more a, .beginner-faq a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.beginner-start { padding: 32px; border-radius: 20px; background: var(--soft); }
+.beginner-start ol { margin: 0; padding-left: 24px; }
+.beginner-start li { padding: 0 0 22px 8px; color: var(--muted); line-height: 1.7; }
+.beginner-start strong { color: var(--text); }
+.beginner-faq details { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.beginner-faq summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+.beginner-faq details p { margin: 16px 0 0; max-width: 850px; }
+@media (max-width: 1100px) { .beginner-features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .beginner-guide { gap: 32px; padding-inline: 0; }
+  .beginner-purpose, .beginner-start, .beginner-benefits { grid-template-columns: 1fr; gap: 20px; }
+  .beginner-start, .beginner-audience { padding: 24px; }
+  .beginner-features { grid-template-columns: 1fr; }
+}

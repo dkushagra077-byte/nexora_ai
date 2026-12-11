@@ -1,3 +1,4 @@
+import BeginnerGuide from './BeginnerGuide';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -228,18 +229,18 @@ export default function App() {
       <div key={pathname} className="page-enter">
         <Suspense fallback={<p role="status">Loading workspace…</p>}>
           <Routes>
-            <Route path="/" element={<section className="hero landing live-landscape" {...landscapeMotion}>
+            <Route path="/" element={<><section className="hero landing live-landscape" {...landscapeMotion}>
               <div className="hero-art" aria-hidden="true"><i/><i/><i/><span/></div>
               <div className="hero-content">
                 <h1>Research a topic.<br/>Connect what you learn.</h1>
-                <p>Find publications and map ideas in one workspace.</p>
+                <p>Discover sources, map ideas, and practice what you learn. Start here for a guided introduction to your study workspace.</p>
                 <div className="workspace-actions">
                   <Link className="primary" to="/overview">Open workspace <ArrowRight size={17}/></Link>
                   <FeatureHelpButton guide={guides.landing}/>
                 </div>
-                <Link className="text-link intro-tour" to="/onboarding">Take a quick tour</Link>
+                <a className="text-link intro-tour" href="#beginner-guide">New here? Read the beginner guide <ArrowRight size={16}/></a>
               </div>
-            </section>}/>
+            </section><BeginnerGuide/></>}/>
             <Route path="/overview" element={recovery ? <Navigate to="/update-password" replace/> : preview}/>
             <Route path="/graphs/sample" element={<GraphWorkspace key="sample" graph={sampleGraph} token=""/>}/>
             <Route path="/graphs" element={<GraphList key={userId ?? 'sample'} token={activeToken} ready={ready} userId={userId} />}/>
