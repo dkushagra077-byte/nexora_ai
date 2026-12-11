@@ -53,7 +53,9 @@ async function withAbort<T>(res: Response, run: (signal: AbortSignal) => Promise
 export function createApp(config: { origin: string; url?: string; key?: string; geminiKey?: string }) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(helmet(), cors({ origin: config.origin }));
+  const origins = config.origin.split(',').map(o => o.trim()).filter(Boolean);
+  const corsOrigin = origins.length <= 1 ? (origins[0] ?? false) : origins;
+  app.use(helmet(), cors({ origin: corsOrigin }));
   app.use('/api', rateLimit({
     windowMs: 60_000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false,
     message: { error: 'Too many requests. Try again shortly.' },
