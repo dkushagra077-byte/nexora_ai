@@ -55,7 +55,10 @@ export function createApp(config: { origin: string; url?: string; key?: string; 
   app.disable('x-powered-by');
   const origins = config.origin.split(',').map(o => o.trim()).filter(Boolean);
   const corsOrigin = origins.length <= 1 ? (origins[0] ?? false) : origins;
-  app.use(helmet(), cors({ origin: corsOrigin }));
+  const helmetMiddleware = (typeof helmet === 'function'
+    ? helmet
+    : (helmet as unknown as { default: () => express.RequestHandler }).default) as () => express.RequestHandler;
+  app.use(helmetMiddleware(), cors({ origin: corsOrigin }));
   app.use('/api', rateLimit({
     windowMs: 60_000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false,
     message: { error: 'Too many requests. Try again shortly.' },
